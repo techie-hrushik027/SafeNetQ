@@ -45,7 +45,7 @@ flowchart LR
     TELE -->|MQTT telemetry| BROKER[MQTT broker]
     BROKER --> BRIDGE[Node.js / Express bridge]
     BRIDGE -->|Socket.IO| WEB[React dashboard]
-    BRIDGE -->|telemetry and event logs| DB[(MySQL)]
+    BRIDGE -->|telemetry and fault events| DB[(MySQL)]
     WEB -->|trip / reset request| BRIDGE
     BRIDGE -->|MQTT command| BROKER
     BROKER -->|command topic| ESP[ESP32-S3 firmware]
@@ -126,7 +126,7 @@ The dashboard defaults to `http://localhost:4000` for the bridge API and Socket.
 
 ### Database
 
-`SafeNetQ_DB.sql` is the single Workbench-ready setup/upgrade script. It creates `pzem_inputs`, `waveform_features`, `hif_detections`, and `event_logs`. When it finds an older `fault_logs` table and no `event_logs` table, it renames the existing table to `event_logs` and conditionally adds the expanded detector columns, preserving event history. The bridge removes telemetry samples older than 30 days by default (configurable with `TELEMETRY_RETENTION_DAYS`); event logs are kept. The current dashboard reads event history through `/api/faults`; historical telemetry tables are persisted for analysis but do not yet have a dashboard history endpoint. Back up the database before running schema changes.
+`SafeNetQ_DB.sql` is the single Workbench setup script for the current schema. It creates `pzem_inputs`, `waveform_features`, and `hif_detections`; the existing `fault_logs` table remains the event log used by the dashboard. It does not drop tables or modify columns in an existing `fault_logs` table, so that table must already have the detector columns used by the bridge. The bridge removes telemetry samples older than 30 days by default (configurable with `TELEMETRY_RETENTION_DAYS`); fault events are kept. The current dashboard reads event history through `/api/faults`; historical telemetry tables are persisted for analysis but do not yet have a dashboard history endpoint. The foreign-key cascades only remove feature/detection rows when their parent telemetry sample is deleted by retention cleanup.
 
 ```sh
 mysql -u root -p < SafeNetQ_DB.sql

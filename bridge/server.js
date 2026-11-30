@@ -292,7 +292,7 @@ mqttClient.on('message', (_topic, message) => {
                 io.emit('fault_log_error', { faultType, error: 'MySQL is unavailable; event was not persisted' });
                 return;
             }
-            const query = `INSERT INTO event_logs
+            const query = `INSERT INTO fault_logs
                 (fault_type, peak_current_amps, crest_factor, di_dt, action_taken, rms_current_amps, score, cusum, cf, edge, jitter,
                  asymmetry, width, roughness, shape_shift, peak_cv, width_cv, hit_count, detector_state, dc_offset_mv, lobe_depth_mv, win_rate_hz, trip_reason)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
@@ -347,7 +347,7 @@ app.get('/api/health', (_req, res) => {
 
 app.get('/api/faults', (_req, res) => {
     if (!databaseConnected) return res.status(503).json({ error: 'Database unavailable' });
-    db.query('SELECT * FROM event_logs ORDER BY timestamp DESC LIMIT 100', (err, results) => {
+    db.query('SELECT * FROM fault_logs ORDER BY timestamp DESC LIMIT 100', (err, results) => {
         if (err) {
             console.error('Error fetching faults:', err.message);
             return res.status(500).json({ error: 'Database read error' });
@@ -362,7 +362,7 @@ app.get('/api/stats', (_req, res) => {
         SUM(CASE WHEN fault_type = 'SHORT_CIRCUIT' THEN 1 ELSE 0 END) as short_circuits,
         SUM(CASE WHEN fault_type = 'OVERCURRENT' THEN 1 ELSE 0 END) as overcurrents,
         SUM(CASE WHEN fault_type = 'HIF' THEN 1 ELSE 0 END) as hifs
-        FROM event_logs`;
+        FROM fault_logs`;
     db.query(query, (err, results) => {
         if (err) {
             console.error('Error fetching stats:', err.message);
