@@ -45,14 +45,14 @@ flowchart LR
     TELE -->|MQTT telemetry| BROKER[MQTT broker]
     BROKER --> BRIDGE[Node.js / Express bridge]
     BRIDGE -->|Socket.IO| WEB[React dashboard]
-    BRIDGE -->|fault events| DB[(MySQL fault_logs)]
+    BRIDGE -->|telemetry and event logs| DB[(MySQL)]
     WEB -->|trip / reset request| BRIDGE
     BRIDGE -->|MQTT command| BROKER
     BROKER -->|command topic| ESP[ESP32-S3 firmware]
     ESP --> DEC
 ```
 
-The firmware publishes to `safenetq/telemetry/v1` and listens for commands on `safenetq/command/v1`. The bridge subscribes to the telemetry topic, broadcasts live updates to connected browsers, and writes recognized fault events to MySQL when the database is available. Dashboard command acknowledgement means the MQTT broker accepted a publish; it does not confirm that the device received the request or that the relay changed state.
+The firmware publishes to `safenetq/telemetry/v1` and listens for commands on `safenetq/command/v1`. The bridge subscribes to telemetry, broadcasts live updates to connected browsers, stores each received update in the PZEM, waveform, and HIF tables, and writes recognized fault events to MySQL. Raw telemetry is removed after 30 days by default; set `TELEMETRY_RETENTION_DAYS` on the bridge to change that period. Event logs are not automatically deleted. Dashboard command acknowledgement means the MQTT broker accepted a publish; it does not confirm that the device received the request or that the relay changed state.
 
 ## Firmware and hardware
 
@@ -116,7 +116,7 @@ The dashboard does not enforce authentication or role-based access control. The 
 - Socket.IO events including `telemetry_update`, `fault_logged`, `device_message`, `command_result`, and `fault_log_error`.
 - `device_command` requests for `trip` and `reset`, published to the configured MQTT command topic when the broker is connected.
 
-Live telemetry continues to be broadcast while MySQL is unavailable, but fault history cannot be saved or fetched until the database connection returns. The dashboard keeps a bounded in-memory history for display; the bridge persists recognized fault rows, not every ordinary telemetry sample. Device messages shown in the UI are derived from MQTT events and are not a separate durable log.
+Live telemetry continues to be broadcast while MySQL is unavailable, but database persistence pauses until the connection returns. The dashboard keeps a bounded in-memory history for display. The bridge stores each received telemetry update in the three time-series tables and persists recognized fault events separately. Device messages shown in the UI are derived from MQTT events and are not a separate durable log.
 
 ### MQTT payload
 
@@ -126,7 +126,7 @@ The dashboard defaults to `http://localhost:4000` for the bridge API and Socket.
 
 ### Database
 
-`SafeNetQ_DB.sql` creates `safenetq_db` and a complete `fault_logs` table for the current detector fields. `SafeNetQ_detector_fields_migration.sql` serves a different purpose: it adds the expanded detector columns to an **older existing** `fault_logs` table. For a new installation, run only the base SQL file. Apply the migration once only when upgrading a pre-existing table that lacks those columns; it is not idempotent and will fail if the columns already exist.
+`SafeNetQ_DB.sql` is the single Workbench-ready setup/upgrade script. It creates `pzem_inputs`, `waveform_features`, `hif_detections`, and `event_logs`. When it finds an older `fault_logs` table and no `event_logs` table, it renames the existing table to `event_logs` and conditionally adds the expanded detector columns, preserving event history. The bridge removes telemetry samples older than 30 days by default (configurable with `TELEMETRY_RETENTION_DAYS`); event logs are kept. The current dashboard reads event history through `/api/faults`; historical telemetry tables are persisted for analysis but do not yet have a dashboard history endpoint. Back up the database before running schema changes.
 
 ```sh
 mysql -u root -p < SafeNetQ_DB.sql
@@ -158,13 +158,11 @@ The PlatformIO configuration targets `esp32-s3-devkitm-1`; verify that target an
 
 ### 1. Database
 
-Install and start MySQL, then create the database and table from the repository root:
+Install and start MySQL, then run the combined schema script from MySQL Workbench or the repository root:
 
 ```sh
 mysql -u root -p < SafeNetQ_DB.sql
 ```
-
-For an older SafeNetQ table, inspect it first and apply `SafeNetQ_detector_fields_migration.sql` only if the added columns are absent.
 
 ### 2. MQTT broker and bridge
 
@@ -186,6 +184,7 @@ DB_NAME=safenetq_db
 MQTT_BROKER_URL=mqtt://127.0.0.1:1883
 MQTT_TOPIC=safenetq/telemetry/v1
 MQTT_COMMAND_TOPIC=safenetq/command/v1
+TELEMETRY_RETENTION_DAYS=30
 ```
 
 Start the bridge in that directory:
@@ -256,7 +255,7 @@ The README contains the technical explanation needed to understand and run the p
 | Resource | Link |
 | --- | --- |
 | Hardware schematic | [SafeNetQ schematic (PNG)](./docs/SafeNetQSchematic.png) |
-| SQL setup | [Base schema](./SafeNetQ_DB.sql) · [Existing-table migration](./SafeNetQ_detector_fields_migration.sql) |
+| SQL setup | [Combined Workbench schema and upgrade script](./SafeNetQ_DB.sql) |
 
 ## Future scope
 
@@ -275,8 +274,7 @@ SafeNetQ/
 ├── firmware/Firmware/              # ESP32-S3 PlatformIO project
 ├── frontend/                       # Vite + React dashboard
 ├── Testing/                        # Selenium UI scripts
-├── SafeNetQ_DB.sql                 # Fresh database schema
-├── SafeNetQ_detector_fields_migration.sql
+├── SafeNetQ_DB.sql                 # Combined database setup and upgrade script
 ├── LICENSE
 └── README.md
 ```

@@ -52,7 +52,7 @@ client.on('connect', () => {
                 }
                 console.log(`[${new Date().toLocaleTimeString()}] Published ${scenario.status}`);
                 if (index === scenarios.length - 1) {
-                    console.log('Sequence complete. Check the dashboard LEDs and MySQL fault_logs.');
+                    console.log('Sequence complete. Check the dashboard LEDs and MySQL event_logs.');
                     client.end();
                 }
             });
