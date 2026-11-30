@@ -120,7 +120,7 @@ Live telemetry continues to be broadcast while MySQL is unavailable, but fault h
 
 ### MQTT payload
 
-The firmware publishes compact JSON fields including voltage (`V`), current (`I`), real power (`P`), power factor (`PF`), frequency (`F`), energy (`E`), relay/load (`Load`), detector state (`State`), score (`Score`), CUSUM (`Cusum`), hit count (`Hits`), and waveform fields (`CF`, `Asym`, `Wid`, `Edge`, `Rough`, `Shape`, `PkCV`, `WdCV`, `Jit`, `DC`, `Lobe`, `Win`, `TripReason`). The bridge also accepts several long-form aliases for simulated or legacy publishers. Check `firmware/Firmware/src/main.cpp` and `bridge/server.js` when changing this contract.
+The firmware publishes compact JSON fields including voltage (`V`), current (`I`), real power (`P`), power factor (`PF`), frequency (`F`), energy (`E`), relay/load (`Load`), detector state (`State`), alarm flag (`Alarm`), score (`Score`), CUSUM (`Cusum`), hit count (`Hits`), and waveform fields (`CF`, `Asym`, `Wid`, `Edge`, `Rough`, `Shape`, `PkCV`, `WdCV`, `Jit`, `DC`, `Lobe`, `Win`, `TripReason`). An `UNSTABLE` state means the detector could not establish a baseline; it is a warning, not by itself a detected HIF or a fault-log event. The bridge logs firmware HIF alarms from `Alarm` (or an explicit HIF trip/status from compatible publishers). The bridge also accepts several long-form aliases for simulated or legacy publishers. Check `firmware/Firmware/src/main.cpp` and `bridge/server.js` when changing this contract.
 
 The dashboard defaults to `http://localhost:4000` for the bridge API and Socket.IO connection. Set `VITE_API_URL` if the bridge runs elsewhere.
 

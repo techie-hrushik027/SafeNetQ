@@ -251,7 +251,7 @@ enum { D_NOLOAD = 0, D_SETTLE, D_LEARN, D_ARMED, D_UNSTABLE };
 #define HIT_ALARM_N        9
 #define SHIFT_T            4.0f
 #define SHIFT_N            5
-#define UNSTABLE_ALARM_MS  8000
+#define UNSTABLE_WARN_MS   8000
 #define ADAPT              0.01f
 #define FORCE_SCORE        6.0f
 
@@ -351,13 +351,15 @@ void detUpdate(Detector &d, const WinFeat &w, uint32_t now, bool inject, float s
         d.state = D_ARMED; d.since = now;
         detClearScore(d);
       } else {
-        if (d.state != D_UNSTABLE) { d.state = D_UNSTABLE; d.unstableSince = now; }
+        if (d.state != D_UNSTABLE) {
+          d.state = D_UNSTABLE; d.unstableSince = now;
+          d.alarm = false; d.warn = false;
+        }
         d.learnGood = d.learnBad = 0;
         for (int i = 0; i < F_NUM; i++) { d.mu[i] = 0; d.m2[i] = 0; }
       }
     }
-    if (d.state == D_UNSTABLE && now - d.unstableSince >= UNSTABLE_ALARM_MS) {
-      if (!d.alarm) { d.alarm = true; d.alarmEvents++; }
+    if (d.state == D_UNSTABLE && now - d.unstableSince >= UNSTABLE_WARN_MS) {
       d.warn = true;
     }
     return;
@@ -464,6 +466,7 @@ struct TelemetrySnapshot {
   uint32_t seq;
   float v, i, p, pf, f, e, score, cusum, cf, asym, wid, edge, rough, shape, pkcv, wdcv, jit, dc, lobe, win;
   int load, hits;
+  bool alarm;
   char state[12];
   char trip[16];
 };
@@ -529,6 +532,7 @@ void captureTelemetry() {
   telemetrySnapshot.pf = ppf; telemetrySnapshot.f = pfreq; telemetrySnapshot.e = pe;
   telemetrySnapshot.load = relayOn ? 1 : 0;
   telemetrySnapshot.score = det.score; telemetrySnapshot.cusum = det.cusum; telemetrySnapshot.hits = det.hitCount;
+  telemetrySnapshot.alarm = det.alarm;
   telemetrySnapshot.cf = s[F_CF]; telemetrySnapshot.asym = s[F_ASYM]; telemetrySnapshot.wid = s[F_WIDTH];
   telemetrySnapshot.edge = s[F_EDGE]; telemetrySnapshot.rough = s[F_ROUGH]; telemetrySnapshot.shape = s[F_SHAPE];
   telemetrySnapshot.pkcv = s[F_PEAKCV]; telemetrySnapshot.wdcv = s[F_WIDTHCV]; telemetrySnapshot.jit = s[F_JIT];
@@ -540,8 +544,8 @@ void captureTelemetry() {
 
 void formatTelemetryJson(const TelemetrySnapshot &t, char *out, size_t capacity) {
   snprintf(out, capacity,
-    "{\"V\":%.1f,\"I\":%.3f,\"P\":%.1f,\"PF\":%.2f,\"F\":%.1f,\"E\":%.3f,\"Load\":%d,\"State\":\"%s\",\"Score\":%.2f,\"Cusum\":%.1f,\"Hits\":%d,\"CF\":%.2f,\"Asym\":%.2f,\"Wid\":%.3f,\"Edge\":%.2f,\"Rough\":%.3f,\"Shape\":%.3f,\"PkCV\":%.3f,\"WdCV\":%.3f,\"Jit\":%.4f,\"DC\":%.0f,\"Lobe\":%.0f,\"Win\":%.1f,\"TripReason\":\"%s\"}",
-    t.v, t.i, t.p, t.pf, t.f, t.e, t.load, t.state, t.score, t.cusum, t.hits,
+    "{\"V\":%.1f,\"I\":%.3f,\"P\":%.1f,\"PF\":%.2f,\"F\":%.1f,\"E\":%.3f,\"Load\":%d,\"State\":\"%s\",\"Alarm\":%s,\"Score\":%.2f,\"Cusum\":%.1f,\"Hits\":%d,\"CF\":%.2f,\"Asym\":%.2f,\"Wid\":%.3f,\"Edge\":%.2f,\"Rough\":%.3f,\"Shape\":%.3f,\"PkCV\":%.3f,\"WdCV\":%.3f,\"Jit\":%.4f,\"DC\":%.0f,\"Lobe\":%.0f,\"Win\":%.1f,\"TripReason\":\"%s\"}",
+    t.v, t.i, t.p, t.pf, t.f, t.e, t.load, t.state, t.alarm ? "true" : "false", t.score, t.cusum, t.hits,
     t.cf, t.asym, t.wid, t.edge, t.rough, t.shape, t.pkcv, t.wdcv, t.jit, t.dc, t.lobe, t.win, t.trip);
 }
 
