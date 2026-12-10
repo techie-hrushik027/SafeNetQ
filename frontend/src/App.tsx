@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { OperatorView } from "./components/operatotview";
 import { TechnicianView } from "./components/TechnicianView";
 import { ViewStage, ViewSwitcher, type DashboardMode } from "./components/ViewSwitcher";
@@ -10,6 +10,8 @@ import { ZapOff } from "lucide-react";
 function App() {
   const [currentView, setCurrentView] = useState<DashboardMode>("monitor");
   const [hasScrolled, setHasScrolled] = useState(false);
+  const [isButtonLoading, setIsButtonLoading] = useState(false);
+  const loadingTimer = useRef<number | null>(null);
 
   useEffect(() => {
     const appTopbar = document.querySelector<HTMLElement>(".app-topbar");
@@ -31,6 +33,7 @@ function App() {
       window.removeEventListener("scroll", updateScrollState);
       window.removeEventListener("resize", updateScrollState);
       resizeObserver?.disconnect();
+      if (loadingTimer.current !== null) window.clearTimeout(loadingTimer.current);
     };
   }, []);
 
@@ -41,10 +44,47 @@ function App() {
 
   const handleTripRelay = () => sendCommand('trip');
   const handleResetRelay = () => sendCommand('reset');
+  const handleButtonClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (!(event.target instanceof Element) || !event.target.closest('button')) return;
+    setIsButtonLoading(true);
+    if (loadingTimer.current !== null) window.clearTimeout(loadingTimer.current);
+    loadingTimer.current = window.setTimeout(() => setIsButtonLoading(false), 2000);
+  };
 
   return (
-    <div className="app-shell min-h-screen text-gray-100 font-sans">
+    <div className="app-shell min-h-screen text-gray-100 font-sans" onClickCapture={handleButtonClick}>
       <AuroraField />
+
+      {isButtonLoading && (
+        <div className="button-loading-overlay" role="status" aria-live="assertive" aria-label="Loading">
+          <div className="button-loading-card">
+            <div className="button-loading-icon">
+              <span className="electric-ring electric-ring--outer" aria-hidden="true" />
+              <span className="electric-ring electric-ring--inner" aria-hidden="true" />
+              <svg className="lightning-bolt" viewBox="0 0 64 86" aria-hidden="true">
+                <defs>
+                  <linearGradient id="lightning-gradient" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" stopColor="#fff7ae" />
+                    <stop offset="0.45" stopColor="#facc15" />
+                    <stop offset="1" stopColor="#f97316" />
+                  </linearGradient>
+                  <filter id="lightning-glow" x="-80%" y="-80%" width="260%" height="260%">
+                    <feGaussianBlur stdDeviation="3" result="blur" />
+                    <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+                  </filter>
+                </defs>
+                <path className="lightning-bolt__arc" d="M42 2 10 47h21L18 84l36-51H33Z" />
+                <path className="lightning-bolt__core" d="M42 2 10 47h21L18 84l36-51H33Z" />
+              </svg>
+              <span className="electric-spark electric-spark--one" aria-hidden="true" />
+              <span className="electric-spark electric-spark--two" aria-hidden="true" />
+              <span className="electric-spark electric-spark--three" aria-hidden="true" />
+            </div>
+            <div className="button-loading-copy">Loading<span aria-hidden="true">...</span></div>
+            <div className="button-loading-progress" aria-hidden="true"><span /></div>
+          </div>
+        </div>
+      )}
 
       {/* Top Navbar (LogicMonitor Style) */}
       <nav className={`app-topbar bg-[#0b1426] text-white px-6 py-4 flex justify-between items-center shadow-md${hasScrolled ? " is-scrolled" : ""}`}>

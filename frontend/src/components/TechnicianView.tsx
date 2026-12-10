@@ -21,6 +21,9 @@ interface TechnicianViewProps {
 }
 
 export const TechnicianView: React.FC<TechnicianViewProps> = ({ relayState, onTripRelay, onResetRelay, logs, deviceMessages, logsError, mqttConnected, databaseConnected, commandResult }) => {
+  const recentDeviceMessages = deviceMessages.slice(0, 5);
+  const recentLogs = logs.slice(0, 5);
+
   const getBadgeClass = (type: SystemState) => {
     switch (type) {
       case 'NORMAL': return 'bg-green-100 text-green-800 border-green-300';
@@ -82,7 +85,7 @@ export const TechnicianView: React.FC<TechnicianViewProps> = ({ relayState, onTr
           <span className="ml-auto text-[10px] uppercase tracking-wide text-gray-400">MQTT events</span>
         </div>
         <div className="max-h-56 space-y-1 overflow-y-auto rounded bg-slate-950 p-3 font-mono text-xs">
-          {deviceMessages.length === 0 ? <div className="text-slate-400">Waiting for state, trip, or relay events from MQTT telemetry.</div> : deviceMessages.map(event => (
+          {recentDeviceMessages.length === 0 ? <div className="text-slate-400">Waiting for state, trip, or relay events from MQTT telemetry.</div> : recentDeviceMessages.map(event => (
             <div key={event.id} className={event.level === 'critical' ? 'text-red-300' : event.level === 'warning' ? 'text-amber-200' : 'text-emerald-200'}>
               <span className="text-slate-500">{new Date(event.timestamp).toLocaleTimeString()} &gt; </span>{event.message}
             </div>
@@ -120,7 +123,7 @@ export const TechnicianView: React.FC<TechnicianViewProps> = ({ relayState, onTr
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 font-mono">
-              {logs.map((log) => (
+              {recentLogs.map((log) => (
                 <tr key={log.id} className="hover:bg-gray-50">
                   <td className="p-2.5 font-bold text-gray-700">#{log.id}</td>
                   <td className="p-2.5 text-gray-500">{log.timestamp}</td>
