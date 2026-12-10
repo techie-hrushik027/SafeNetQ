@@ -12,6 +12,7 @@ function App() {
   const [hasScrolled, setHasScrolled] = useState(false);
   const [isButtonLoading, setIsButtonLoading] = useState(false);
   const loadingTimer = useRef<number | null>(null);
+  const allowButtonClick = useRef(false);
 
   useEffect(() => {
     const appTopbar = document.querySelector<HTMLElement>(".app-topbar");
@@ -45,10 +46,21 @@ function App() {
   const handleTripRelay = () => sendCommand('trip');
   const handleResetRelay = () => sendCommand('reset');
   const handleButtonClick = (event: MouseEvent<HTMLDivElement>) => {
-    if (!(event.target instanceof Element) || !event.target.closest('button')) return;
+    if (allowButtonClick.current || !(event.target instanceof Element)) return;
+    const button = event.target.closest<HTMLButtonElement>('button');
+    if (!button) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    event.nativeEvent.stopImmediatePropagation();
     setIsButtonLoading(true);
     if (loadingTimer.current !== null) window.clearTimeout(loadingTimer.current);
-    loadingTimer.current = window.setTimeout(() => setIsButtonLoading(false), 2000);
+    loadingTimer.current = window.setTimeout(() => {
+      setIsButtonLoading(false);
+      allowButtonClick.current = true;
+      button.click();
+      allowButtonClick.current = false;
+    }, 2000);
   };
 
   return (
@@ -57,31 +69,14 @@ function App() {
 
       {isButtonLoading && (
         <div className="button-loading-overlay" role="status" aria-live="assertive" aria-label="Loading">
-          <div className="button-loading-card">
-            <div className="button-loading-icon">
-              <span className="electric-ring electric-ring--outer" aria-hidden="true" />
-              <span className="electric-ring electric-ring--inner" aria-hidden="true" />
-              <svg className="lightning-bolt" viewBox="0 0 64 86" aria-hidden="true">
-                <defs>
-                  <linearGradient id="lightning-gradient" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0" stopColor="#fff7ae" />
-                    <stop offset="0.45" stopColor="#facc15" />
-                    <stop offset="1" stopColor="#f97316" />
-                  </linearGradient>
-                  <filter id="lightning-glow" x="-80%" y="-80%" width="260%" height="260%">
-                    <feGaussianBlur stdDeviation="3" result="blur" />
-                    <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
-                  </filter>
-                </defs>
-                <path className="lightning-bolt__arc" d="M42 2 10 47h21L18 84l36-51H33Z" />
-                <path className="lightning-bolt__core" d="M42 2 10 47h21L18 84l36-51H33Z" />
-              </svg>
-              <span className="electric-spark electric-spark--one" aria-hidden="true" />
-              <span className="electric-spark electric-spark--two" aria-hidden="true" />
-              <span className="electric-spark electric-spark--three" aria-hidden="true" />
+          <div className="energy-loader">
+            <div className="energy-loader__label">Processing command</div>
+            <div className="energy-loader__track" aria-hidden="true">
+              <span className="energy-loader__progress" />
+              <span className="energy-loader__energy" />
+              <span className="energy-loader__flash" />
             </div>
-            <div className="button-loading-copy">Loading<span aria-hidden="true">...</span></div>
-            <div className="button-loading-progress" aria-hidden="true"><span /></div>
+            <div className="energy-loader__status">Loading<span aria-hidden="true">...</span></div>
           </div>
         </div>
       )}
