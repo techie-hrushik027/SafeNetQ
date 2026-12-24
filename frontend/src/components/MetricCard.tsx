@@ -1,6 +1,8 @@
+import { memo } from "react";
 import { LineChart, Line, ResponsiveContainer } from "recharts";
+import type { MetricData } from "../types/dashboard";
 
-export const MetricCard = ({ label, value, unit, history }: any) => {
+export const MetricCard = memo(({ label, value, unit, history }: MetricData) => {
   // Safe fallback if history is undefined during the first render tick
   const safeHistory = history && history.length > 0 ? history : [{ val: 0 }];
 
@@ -12,7 +14,7 @@ export const MetricCard = ({ label, value, unit, history }: any) => {
       </div>
 
       <div className="flex items-end justify-between mt-2">
-        <span key={value} className="metric-value text-3xl font-black text-gray-800">{value}</span>
+        <span className="metric-value text-3xl font-black text-gray-800">{value}</span>
 
         {/* Mini Sparkline Graph */}
         <div className="h-10 w-20">
@@ -32,4 +34,4 @@ export const MetricCard = ({ label, value, unit, history }: any) => {
       </div>
     </div>
   );
-};
+});

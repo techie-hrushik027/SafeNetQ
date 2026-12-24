@@ -124,7 +124,7 @@ export function useTelemetry() {
         crestFactor: append(prev.crestFactor, readNumber(t.CF, t.crest_factor, t.crestFactor), stamp),
         asymmetry: append(prev.asymmetry, readNumber(t.Asym, t.asymmetry), stamp),
         width: append(prev.width, readNumber(t.Wid, t.width), stamp),
-        edge: append(prev.edge, readNumber(t.Edge, t.edge, t.di_dt), stamp),
+        edge: append(prev.edge, readNumber(t.Edge, t.edge, t.di_dt, t.diDt), stamp),
         roughness: append(prev.roughness, readNumber(t.Rough, t.roughness), stamp),
         shapeShift: append(prev.shapeShift, readNumber(t.Shape, t.shape), stamp),
         peakCv: append(prev.peakCv, readNumber(t.PkCV, t.peak_cv), stamp),
