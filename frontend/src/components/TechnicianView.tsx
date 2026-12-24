@@ -110,7 +110,6 @@ export const TechnicianView: React.FC<TechnicianViewProps> = ({ relayState, onTr
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-gray-100 border-b border-gray-200 text-gray-600 font-mono uppercase text-[11px]">
-                <th className="p-2.5">Log ID</th>
                 <th className="p-2.5">Timestamp</th>
                 <th className="p-2.5">Fault Type</th>
                 <th className="p-2.5 text-right">RMS Current</th>
@@ -125,7 +124,6 @@ export const TechnicianView: React.FC<TechnicianViewProps> = ({ relayState, onTr
             <tbody className="divide-y divide-gray-100 font-mono">
               {recentLogs.map((log) => (
                 <tr key={log.id} className="hover:bg-gray-50">
-                  <td className="p-2.5 font-bold text-gray-700">#{log.id}</td>
                   <td className="p-2.5 text-gray-500">{log.timestamp}</td>
                   <td className="p-2.5"><span className={`px-2 py-0.5 rounded border text-[10px] font-bold ${getBadgeClass(log.type)}`}>{log.type}</span></td>
                   <td className="p-2.5 text-right">{log.rmsCurrent.toFixed(2)} A</td>
@@ -137,7 +135,7 @@ export const TechnicianView: React.FC<TechnicianViewProps> = ({ relayState, onTr
                   <td className="p-2.5 font-semibold text-gray-800">{log.actionTaken}</td>
                 </tr>
               ))}
-              {logs.length === 0 && <tr><td colSpan={10} className="p-5 text-center font-sans text-sm text-gray-500">{databaseConnected ? 'No fault events have been logged yet.' : 'Fault history is unavailable until MySQL connects.'}</td></tr>}
+              {logs.length === 0 && <tr><td colSpan={9} className="p-5 text-center font-sans text-sm text-gray-500">{databaseConnected ? 'No fault events have been logged yet.' : 'Fault history is unavailable until MySQL connects.'}</td></tr>}
             </tbody>
           </table>
         </div>
