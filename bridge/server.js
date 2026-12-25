@@ -8,7 +8,6 @@ const cors = require('cors');
 const fs = require('fs');
 const path = require('path');
 const { faultFrom } = require('./fault_detection');
-
 const app = express();
 app.use(cors());
 app.use(express.json());
@@ -45,7 +44,7 @@ function connectDatabase() {
         }
         console.log(`MySQL connected to ${dbName}`);
 
-        const sqlPath = path.join(__dirname, 'SafeNetQ_DB.sql');
+        const sqlPath = path.join(__dirname, '..', 'SafeNetQ_DB.sql');
         if (!fs.existsSync(sqlPath)) {
             console.error(`Schema file not found at ${sqlPath}; continuing without auto-init`);
             databaseConnected = true;
