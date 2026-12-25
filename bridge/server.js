@@ -5,6 +5,8 @@ const { Server } = require('socket.io');
 const mqtt = require('mqtt');
 const mysql = require('mysql2');
 const cors = require('cors');
+const fs = require('fs');
+const path = require('path');
 const { faultFrom } = require('./fault_detection');
 
 const app = express();
@@ -26,11 +28,13 @@ function connectDatabase() {
         clearTimeout(databaseRetryTimer);
         databaseRetryTimer = null;
     }
+    const dbName = process.env.DB_NAME || 'safenetq_db';
     db = mysql.createConnection({
         host: process.env.DB_HOST || 'localhost',
         user: process.env.DB_USER || 'root',
         password: process.env.DB_PASS,
-        database: process.env.DB_NAME || 'safenetq_db'
+        database: dbName,
+        multipleStatements: true
     });
     db.connect((err) => {
         if (err) {
@@ -39,9 +43,28 @@ function connectDatabase() {
             databaseRetryTimer = setTimeout(connectDatabase, 5000);
             return;
         }
-        databaseConnected = true;
-        console.log('MySQL connected to safenetq_db');
-        cleanupOldTelemetry();
+        console.log(`MySQL connected to ${dbName}`);
+
+        const sqlPath = path.join(__dirname, 'SafeNetQ_DB.sql');
+        if (!fs.existsSync(sqlPath)) {
+            console.error(`Schema file not found at ${sqlPath}; continuing without auto-init`);
+            databaseConnected = true;
+            cleanupOldTelemetry();
+            return;
+        }
+
+        const schemaSql = fs.readFileSync(sqlPath, 'utf8');
+        db.query(schemaSql, (schemaErr) => {
+            if (schemaErr) {
+                console.error('Failed to initialize SafeNetQ schema:', schemaErr.message);
+                databaseConnected = false;
+                databaseRetryTimer = setTimeout(connectDatabase, 5000);
+                return;
+            }
+            console.log('MySQL schema verified from SafeNetQ_DB.sql');
+            databaseConnected = true;
+            cleanupOldTelemetry();
+        });
     });
     db.on('error', (err) => {
         console.error('MySQL connection error:', err.message);
