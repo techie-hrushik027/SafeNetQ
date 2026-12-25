@@ -44,6 +44,8 @@ export function useTelemetry() {
   const [isConnected, setIsConnected] = useState(socket.connected);
   const [mqttConnected, setMqttConnected] = useState(false);
   const [databaseConnected, setDatabaseConnected] = useState(false);
+  const [deviceOnline, setDeviceOnline] = useState(false);
+  const [lastSeen, setLastSeen] = useState<string | null>(null);
   const [logsError, setLogsError] = useState('');
   const [logs, setLogs] = useState<FaultLog[]>([]);
   const [deviceMessages, setDeviceMessages] = useState<DeviceMessage[]>([]);
@@ -85,6 +87,10 @@ export function useTelemetry() {
       const { data } = await axios.get(`${apiUrl}/api/health`, { timeout: 3000 });
       setMqttConnected(Boolean(data.mqtt));
       setDatabaseConnected(Boolean(data.database));
+      setDeviceOnline(Boolean(data.deviceOnline));
+      setLastSeen(data.lastTelemetryAt === null || data.lastTelemetryAt === undefined
+        ? null
+        : new Date(Number(data.lastTelemetryAt)).toISOString());
       if (data.database && !previousDatabaseStatus.current) void refreshFaults();
       previousDatabaseStatus.current = Boolean(data.database);
     } catch {
@@ -147,6 +153,10 @@ export function useTelemetry() {
     };
     const handleCommandResult = (result: CommandResult) => setCommandResult(result);
     const handleFaultLogError = (result: { error?: string }) => setLogsError(result.error || 'Fault log save failed.');
+    const handleDeviceStatus = (status: { online?: boolean; lastSeen?: string | null }) => {
+      setDeviceOnline(Boolean(status.online));
+      setLastSeen(status.lastSeen ?? null);
+    };
 
     socket.on('connect', handleConnect);
     socket.on('disconnect', handleDisconnect);
@@ -155,6 +165,7 @@ export function useTelemetry() {
     socket.on('device_message', handleDeviceMessage);
     socket.on('command_result', handleCommandResult);
     socket.on('fault_log_error', handleFaultLogError);
+    socket.on('device_status', handleDeviceStatus);
     if (socket.connected) handleConnect();
     void refreshFaults();
     void refreshHealth();
@@ -169,6 +180,7 @@ export function useTelemetry() {
       socket.off('device_message', handleDeviceMessage);
       socket.off('command_result', handleCommandResult);
       socket.off('fault_log_error', handleFaultLogError);
+      socket.off('device_status', handleDeviceStatus);
     };
   }, [refreshFaults, refreshHealth]);
 
@@ -179,6 +191,6 @@ export function useTelemetry() {
 
   return {
     isConnected, mqttConnected, databaseConnected, logsError, logs, deviceMessages, commandResult,
-    detectorState, tripReason, relayState, rmsHistory, pzemData, hifData, detectorData, sendCommand
+    deviceOnline, lastSeen, detectorState, tripReason, relayState, rmsHistory, pzemData, hifData, detectorData, sendCommand
   };
 }

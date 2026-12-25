@@ -7,6 +7,7 @@
 import React from 'react';
 import { Power, RotateCcw, AlertOctagon, Table, Radio } from 'lucide-react';
 import type { CommandResult, DeviceMessage, FaultLog, SystemState } from '../types/dashboard';
+import { formatIstTimestamp } from '../utils/date';
 
 interface TechnicianViewProps {
   relayState: boolean;
@@ -87,7 +88,7 @@ export const TechnicianView: React.FC<TechnicianViewProps> = ({ relayState, onTr
         <div className="max-h-56 space-y-1 overflow-y-auto rounded bg-slate-950 p-3 font-mono text-xs">
           {recentDeviceMessages.length === 0 ? <div className="text-slate-400">Waiting for state, trip, or relay events from MQTT telemetry.</div> : recentDeviceMessages.map(event => (
             <div key={event.id} className={event.level === 'critical' ? 'text-red-300' : event.level === 'warning' ? 'text-amber-200' : 'text-emerald-200'}>
-              <span className="text-slate-500">{new Date(event.timestamp).toLocaleTimeString()} &gt; </span>{event.message}
+              <span className="text-slate-500">{formatIstTimestamp(event.timestamp)} &gt; </span>{event.message}
             </div>
           ))}
         </div>
@@ -124,7 +125,7 @@ export const TechnicianView: React.FC<TechnicianViewProps> = ({ relayState, onTr
             <tbody className="divide-y divide-gray-100 font-mono">
               {recentLogs.map((log) => (
                 <tr key={log.id} className="hover:bg-gray-50">
-                  <td className="p-2.5 text-gray-500">{log.timestamp}</td>
+                  <td className="p-2.5 text-gray-500">{formatIstTimestamp(log.timestamp)}</td>
                   <td className="p-2.5"><span className={`px-2 py-0.5 rounded border text-[10px] font-bold ${getBadgeClass(log.type)}`}>{log.type}</span></td>
                   <td className="p-2.5 text-right">{log.rmsCurrent.toFixed(2)} A</td>
                   <td className="p-2.5 text-right">{log.crestFactor.toFixed(2)}</td>

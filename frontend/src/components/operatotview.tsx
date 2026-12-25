@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts';
 import { MetricCard } from './MetricCard';
 import type { DetectorMetrics, DetectorState, HifMetrics, PzemMetrics, TelemetryPoint } from '../types/dashboard';
+import { formatIstTimestamp } from '../utils/date';
 
 interface OperatorViewProps {
   pzemData: PzemMetrics;
@@ -11,6 +12,8 @@ interface OperatorViewProps {
   detectorState: DetectorState;
   tripReason: string;
   relayState: boolean;
+  deviceOnline: boolean;
+  lastSeen: string | null;
 }
 type Tab = 'mains' | 'waveform' | 'detector';
 type Condition = 'NORMAL' | 'OVERCURRENT' | 'SHORT_CIRCUIT' | 'HIF' | 'MANUAL' | 'PZEM_LOST';
@@ -45,7 +48,7 @@ function resolveCondition(tripReason: string, detectorState: DetectorState): Con
   return 'NORMAL';
 }
 
-export const OperatorView = ({ pzemData, hifData, detectorData, rmsHistory, detectorState, tripReason, relayState }: OperatorViewProps) => {
+export const OperatorView = ({ pzemData, hifData, detectorData, rmsHistory, detectorState, tripReason, relayState, deviceOnline, lastSeen }: OperatorViewProps) => {
   const [tab, setTab] = useState<Tab>('mains');
   const condition = resolveCondition(tripReason, detectorState);
   const cusum = detectorData.cusum.value;
@@ -53,7 +56,13 @@ export const OperatorView = ({ pzemData, hifData, detectorData, rmsHistory, dete
   const irregularityCards = [hifData.peakCv, hifData.widthCv, hifData.jitter, hifData.shapeShift, hifData.roughness];
   const shapeCards = [hifData.width, hifData.crestFactor, hifData.asymmetry, hifData.edge];
 
-  return <div className="operator-view view-transition space-y-6 pb-12">
+  return <div className={`operator-view view-transition space-y-6 pb-12${deviceOnline ? '' : ' is-offline'}`}>
+    {!deviceOnline && (
+      <div className="device-offline-banner" role="status">
+        <strong>Device Offline — ESP32 is currently powered off or not sending readings.</strong>
+        <span>Showing last recorded values. Last seen: {formatIstTimestamp(lastSeen)}</span>
+      </div>
+    )}
     <section className="glass-card rounded-xl border border-gray-200 bg-white p-5 shadow-sm" aria-label="System condition LED panel">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div><h2 className="text-sm font-bold uppercase tracking-wider text-gray-600">System condition LEDs</h2><p className="mt-1 text-sm text-gray-500">Live fault indication from MQTT telemetry</p></div>

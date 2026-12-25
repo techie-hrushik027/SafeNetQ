@@ -78,8 +78,11 @@ setInterval(cleanupOldTelemetry, 60 * 60 * 1000);
 
 const TELEMETRY_TOPIC = process.env.MQTT_TOPIC || 'safenetq/telemetry/v1';
 const COMMAND_TOPIC = process.env.MQTT_COMMAND_TOPIC || 'safenetq/command/v1';
+const DEVICE_TIMEOUT_MS = 12000;
 const mqttClient = mqtt.connect(process.env.MQTT_BROKER_URL || 'mqtt://broker.hivemq.com:1883');
 let latestTelemetry = null;
+let lastTelemetryAt = null;
+let deviceOnline = false;
 let activeFaultSignature = null;
 let lastFaultAttemptSignature = null;
 let lastFaultAttemptAt = 0;
@@ -214,9 +217,26 @@ function emitDeviceMessage(message, level = 'info') {
     });
 }
 
+function deviceStatus() {
+    return {
+        online: deviceOnline,
+        lastSeen: lastTelemetryAt === null ? null : new Date(lastTelemetryAt).toISOString()
+    };
+}
+
+function updateDeviceOnlineState() {
+    const nextOnline = lastTelemetryAt !== null && Date.now() - lastTelemetryAt <= DEVICE_TIMEOUT_MS;
+    if (nextOnline === deviceOnline) return;
+    deviceOnline = nextOnline;
+    io.emit('device_status', deviceStatus());
+}
+
+setInterval(updateDeviceOnlineState, 1000);
+
 io.on('connection', (socket) => {
     console.log(`Dashboard connected: ${socket.id}`);
     if (latestTelemetry) socket.emit('telemetry_update', latestTelemetry);
+    socket.emit('device_status', deviceStatus());
 
     socket.on('device_command', (request) => {
         const command = String(typeof request === 'string' ? request : request?.command ?? '').trim().toLowerCase();
@@ -248,6 +268,8 @@ mqttClient.on('error', (err) => console.error('MQTT connection error:', err.mess
 mqttClient.on('offline', () => console.warn('MQTT client is offline; waiting to reconnect'));
 
 mqttClient.on('message', (_topic, message) => {
+    lastTelemetryAt = Date.now();
+    updateDeviceOnlineState();
     try {
         const payload = JSON.parse(message.toString());
         if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('Payload must be a JSON object');
@@ -364,7 +386,16 @@ mqttClient.on('message', (_topic, message) => {
 });
 
 app.get('/api/health', (_req, res) => {
-    res.json({ bridge: 'ok', mqtt: mqttClient.connected, database: databaseConnected, topic: TELEMETRY_TOPIC, commandTopic: COMMAND_TOPIC, hasTelemetry: latestTelemetry !== null });
+    res.json({
+        bridge: 'ok',
+        mqtt: mqttClient.connected,
+        database: databaseConnected,
+        topic: TELEMETRY_TOPIC,
+        commandTopic: COMMAND_TOPIC,
+        hasTelemetry: latestTelemetry !== null,
+        deviceOnline,
+        lastTelemetryAt
+    });
 });
 
 app.get('/api/faults', (_req, res) => {
