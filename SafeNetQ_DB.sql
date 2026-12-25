@@ -1,4 +1,3 @@
-CREATE DATABASE IF NOT EXISTS safenetq_db;
 USE safenetq_db;
 
 CREATE TABLE IF NOT EXISTS fault_logs (
