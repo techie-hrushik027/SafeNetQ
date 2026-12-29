@@ -50,6 +50,7 @@ export function useTelemetry() {
   const [databaseConnected, setDatabaseConnected] = useState(false);
   const [lastTelemetryAt, setLastTelemetryAt] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [reportedDeviceOnline, setReportedDeviceOnline] = useState<boolean | null>(null);
   const [telemetryStatusKnown, setTelemetryStatusKnown] = useState(false);
   const [hasReceivedTelemetry, setHasReceivedTelemetry] = useState(false);
   const [telemetryHistoryKnownEmpty, setTelemetryHistoryKnownEmpty] = useState(false);
@@ -102,6 +103,13 @@ export function useTelemetry() {
       const timestamps = [data.lastTelemetryAt, data.databaseLastTelemetryAt]
         .map(parseTelemetryTimestamp)
         .filter((timestamp): timestamp is number => timestamp !== null);
+      const healthOnline = typeof data.isDeviceOnline === 'boolean'
+        ? data.isDeviceOnline
+        : typeof data.deviceOnline === 'boolean' ? data.deviceOnline : null;
+      if (healthOnline !== null) {
+        setReportedDeviceOnline(healthOnline);
+        setTelemetryStatusKnown(true);
+      }
       if (timestamps.length > 0 || data.databaseTelemetryTimestampAvailable === true) {
         setTelemetryStatusKnown(true);
       }
@@ -129,11 +137,12 @@ export function useTelemetry() {
   }, [refreshFaults]);
 
   useEffect(() => {
-    const recordTelemetryTime = (value: unknown) => {
+    const recordTelemetryTime = (value: unknown, online?: boolean) => {
       const timestamp = parseTelemetryTimestamp(value);
       if (timestamp === null) return;
       const receivedAt = Math.min(timestamp, Date.now());
       setLastTelemetryAt(previous => previous === null ? receivedAt : Math.max(previous, receivedAt));
+      setReportedDeviceOnline(online ?? Date.now() - receivedAt < 10_000);
       setTelemetryStatusKnown(true);
       setHasReceivedTelemetry(true);
       setTelemetryHistoryKnownEmpty(false);
@@ -203,7 +212,8 @@ export function useTelemetry() {
     const handleCommandResult = (result: CommandResult) => setCommandResult(result);
     const handleFaultLogError = (result: { error?: string }) => setLogsError(result.error || 'Fault log save failed.');
     const handleDeviceStatus = (status: { online?: boolean; lastSeen?: string | number | null }) => {
-      recordTelemetryTime(status.lastSeen);
+      if (typeof status.online === 'boolean') setReportedDeviceOnline(status.online);
+      recordTelemetryTime(status.lastSeen, status.online);
     };
 
     socket.on('connect', handleConnect);
@@ -237,9 +247,10 @@ export function useTelemetry() {
     return () => window.clearInterval(timer);
   }, []);
 
-  const deviceOnline = telemetryStatusKnown
-    ? lastTelemetryAt !== null && now - lastTelemetryAt < 10_000
-    : null;
+  const telemetryExpired = lastTelemetryAt !== null && now - lastTelemetryAt >= 10_000;
+  const deviceOnline = telemetryExpired
+    ? false
+    : reportedDeviceOnline ?? (lastTelemetryAt !== null ? true : telemetryStatusKnown ? false : null);
   const noTelemetryReceived = telemetryHistoryKnownEmpty && !hasReceivedTelemetry;
 
   const sendCommand = useCallback((command: string) => {

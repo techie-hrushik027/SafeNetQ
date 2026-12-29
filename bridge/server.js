@@ -415,6 +415,8 @@ mqttClient.on('message', (_topic, message) => {
 
 app.get('/api/health', (_req, res) => {
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+    const isDeviceOnline = lastTelemetryAt !== null &&
+        Date.now() - lastTelemetryAt < DEVICE_TIMEOUT_MS;
     const health = {
         bridge: 'ok',
         mqtt: mqttClient.connected,
@@ -422,8 +424,9 @@ app.get('/api/health', (_req, res) => {
         topic: TELEMETRY_TOPIC,
         commandTopic: COMMAND_TOPIC,
         hasTelemetry: latestTelemetry !== null,
-        deviceOnline,
-        lastTelemetryAt,
+        deviceOnline: isDeviceOnline,
+        isDeviceOnline,
+        lastTelemetryAt: lastTelemetryAt === null ? null : new Date(lastTelemetryAt).toISOString(),
         databaseLastTelemetryAt: null,
         databaseTelemetryTimestampAvailable: false
     };
