@@ -78,7 +78,7 @@ setInterval(cleanupOldTelemetry, 60 * 60 * 1000);
 
 const TELEMETRY_TOPIC = process.env.MQTT_TOPIC || 'safenetq/telemetry/v1';
 const COMMAND_TOPIC = process.env.MQTT_COMMAND_TOPIC || 'safenetq/command/v1';
-const DEVICE_TIMEOUT_MS = 12000;
+const DEVICE_TIMEOUT_MS = 10000;
 const mqttClient = mqtt.connect(process.env.MQTT_BROKER_URL || 'mqtt://broker.hivemq.com:1883');
 let latestTelemetry = null;
 let lastTelemetryAt = null;
@@ -102,6 +102,29 @@ function numberFrom(...candidates) {
 
 function getTelemetry(payload) {
     return payload.telemetry && typeof payload.telemetry === 'object' ? payload.telemetry : payload;
+}
+
+function hasTelemetryReading(telemetry) {
+    return [
+        numberFrom(telemetry.V, telemetry.voltage),
+        numberFrom(telemetry.I, telemetry.rms_current, telemetry.current_rms, telemetry.currentRms),
+        numberFrom(telemetry.P, telemetry.real_power, telemetry.realPower),
+        numberFrom(telemetry.E, telemetry.energy),
+        numberFrom(telemetry.F, telemetry.frequency),
+        numberFrom(telemetry.PF, telemetry.power_factor, telemetry.powerFactor),
+        numberFrom(telemetry.CF, telemetry.crest_factor, telemetry.crestFactor),
+        numberFrom(telemetry.Asym, telemetry.asymmetry),
+        numberFrom(telemetry.Wid, telemetry.width),
+        numberFrom(telemetry.Edge, telemetry.edge, telemetry.di_dt, telemetry.diDt),
+        numberFrom(telemetry.Rough, telemetry.roughness),
+        numberFrom(telemetry.Shape, telemetry.shape),
+        numberFrom(telemetry.PkCV, telemetry.peak_cv),
+        numberFrom(telemetry.WdCV, telemetry.width_cv),
+        numberFrom(telemetry.Jit, telemetry.jitter),
+        numberFrom(telemetry.Score, telemetry.score),
+        numberFrom(telemetry.Cusum, telemetry.cusum),
+        numberFrom(telemetry.Hits, telemetry.hits)
+    ].some(value => value !== null);
 }
 
 function booleanFrom(...candidates) {
@@ -225,7 +248,7 @@ function deviceStatus() {
 }
 
 function updateDeviceOnlineState() {
-    const nextOnline = lastTelemetryAt !== null && Date.now() - lastTelemetryAt <= DEVICE_TIMEOUT_MS;
+    const nextOnline = lastTelemetryAt !== null && Date.now() - lastTelemetryAt < DEVICE_TIMEOUT_MS;
     if (nextOnline === deviceOnline) return;
     deviceOnline = nextOnline;
     io.emit('device_status', deviceStatus());
@@ -268,15 +291,19 @@ mqttClient.on('error', (err) => console.error('MQTT connection error:', err.mess
 mqttClient.on('offline', () => console.warn('MQTT client is offline; waiting to reconnect'));
 
 mqttClient.on('message', (_topic, message) => {
-    lastTelemetryAt = Date.now();
-    updateDeviceOnlineState();
     try {
         const payload = JSON.parse(message.toString());
         if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('Payload must be a JSON object');
-        latestTelemetry = payload;
-        io.emit('telemetry_update', payload);
-
         const telemetry = getTelemetry(payload);
+        const receivedAt = Date.now();
+        const hasReading = hasTelemetryReading(telemetry);
+        if (hasReading) {
+            lastTelemetryAt = receivedAt;
+            updateDeviceOnlineState();
+        }
+        latestTelemetry = { ...payload, ...(hasReading ? { _receivedAt: receivedAt } : {}) };
+        io.emit('telemetry_update', latestTelemetry);
+
         persistTelemetry(payload, telemetry);
         const detectorState = String(telemetry.State ?? telemetry.state ?? '').trim().toUpperCase().replaceAll('_', ' ');
         const tripReason = String(payload.TripReason ?? telemetry.TripReason ?? payload.trip_reason ?? telemetry.trip_reason ?? 'none').trim().toUpperCase().replaceAll(' ', '_');
@@ -386,7 +413,7 @@ mqttClient.on('message', (_topic, message) => {
 });
 
 app.get('/api/health', (_req, res) => {
-    res.json({
+    const health = {
         bridge: 'ok',
         mqtt: mqttClient.connected,
         database: databaseConnected,
@@ -394,8 +421,23 @@ app.get('/api/health', (_req, res) => {
         commandTopic: COMMAND_TOPIC,
         hasTelemetry: latestTelemetry !== null,
         deviceOnline,
-        lastTelemetryAt
-    });
+        lastTelemetryAt,
+        databaseLastTelemetryAt: null,
+        databaseTelemetryTimestampAvailable: false
+    };
+    if (!databaseConnected || !db) return res.json(health);
+    db.query(
+        'SELECT received_at FROM pzem_inputs ORDER BY received_at DESC LIMIT 1',
+        (err, rows) => {
+            if (err) {
+                console.error('Could not read the latest telemetry timestamp:', err.message);
+                return res.json(health);
+            }
+            health.databaseTelemetryTimestampAvailable = true;
+            health.databaseLastTelemetryAt = rows.length > 0 ? rows[0].received_at : null;
+            res.json(health);
+        }
+    );
 });
 
 app.get('/api/faults', (_req, res) => {

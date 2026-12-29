@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts';
 import { MetricCard } from './MetricCard';
 import type { DetectorMetrics, DetectorState, HifMetrics, PzemMetrics, TelemetryPoint } from '../types/dashboard';
-import { formatIstTimestamp } from '../utils/date';
+import { formatOfflineSince } from '../utils/date';
 
 interface OperatorViewProps {
   pzemData: PzemMetrics;
@@ -12,8 +12,10 @@ interface OperatorViewProps {
   detectorState: DetectorState;
   tripReason: string;
   relayState: boolean;
-  deviceOnline: boolean;
-  lastSeen: string | null;
+  deviceOnline: boolean | null;
+  lastTelemetryAt: number | null;
+  now: number;
+  noTelemetryReceived: boolean;
 }
 type Tab = 'mains' | 'waveform' | 'detector';
 type Condition = 'NORMAL' | 'OVERCURRENT' | 'SHORT_CIRCUIT' | 'HIF' | 'MANUAL' | 'PZEM_LOST';
@@ -48,7 +50,8 @@ function resolveCondition(tripReason: string, detectorState: DetectorState): Con
   return 'NORMAL';
 }
 
-export const OperatorView = ({ pzemData, hifData, detectorData, rmsHistory, detectorState, tripReason, relayState, deviceOnline, lastSeen }: OperatorViewProps) => {
+export const OperatorView = ({ pzemData, hifData, detectorData, rmsHistory, detectorState, tripReason, relayState, deviceOnline, lastTelemetryAt, now, noTelemetryReceived }: OperatorViewProps) => {
+  const isOffline = deviceOnline === false;
   const [tab, setTab] = useState<Tab>('mains');
   const condition = resolveCondition(tripReason, detectorState);
   const cusum = detectorData.cusum.value;
@@ -56,11 +59,11 @@ export const OperatorView = ({ pzemData, hifData, detectorData, rmsHistory, dete
   const irregularityCards = [hifData.peakCv, hifData.widthCv, hifData.jitter, hifData.shapeShift, hifData.roughness];
   const shapeCards = [hifData.width, hifData.crestFactor, hifData.asymmetry, hifData.edge];
 
-  return <div className={`operator-view view-transition space-y-6 pb-12${deviceOnline ? '' : ' is-offline'}`}>
-    {!deviceOnline && (
+  return <div className={`operator-view view-transition space-y-6 pb-12${isOffline ? ' is-offline' : ''}`}>
+    {isOffline && (
       <div className="device-offline-banner" role="status">
         <strong>Device Offline — ESP32 is currently powered off or not sending readings.</strong>
-        <span>Showing last recorded values. Last seen: {formatIstTimestamp(lastSeen)}</span>
+        <span>{formatOfflineSince(lastTelemetryAt, now, noTelemetryReceived)}</span>
       </div>
     )}
     <section className="glass-card rounded-xl border border-gray-200 bg-white p-5 shadow-sm" aria-label="System condition LED panel">
@@ -95,7 +98,7 @@ export const OperatorView = ({ pzemData, hifData, detectorData, rmsHistory, dete
         <MetricCard {...pzemData.voltage} /><MetricCard {...pzemData.current} /><MetricCard {...pzemData.realPower} />
         <MetricCard {...pzemData.powerFactor} /><MetricCard {...pzemData.frequency} /><MetricCard {...pzemData.energy} />
       </div>
-      <ChartPanel title="PZEM RMS Current" data={rmsHistory} dataKey="rmsCurrent" color="#3b82f6" />
+      <ChartPanel title="PZEM RMS Current" data={rmsHistory} dataKey="rmsCurrent" color="#06b6d4" />
     </div>}
 
     {tab === 'waveform' && <section key={tab} className="panel-reveal feature-board" aria-label="ZMCT waveform features">

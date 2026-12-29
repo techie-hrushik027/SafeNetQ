@@ -23,7 +23,7 @@ export const MetricCard = memo(({ label, value, unit, history }: MetricData) => 
               <Line
                 type="monotone"
                 dataKey="val"
-                stroke="#10b981" /* Emerald color */
+                stroke="#14b8a6"
                 strokeWidth={2}
                 dot={false}
                 isAnimationActive={false}

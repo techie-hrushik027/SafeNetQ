@@ -110,7 +110,7 @@ The dashboard does not enforce authentication or role-based access control. The 
 
 `bridge/server.js` provides:
 
-- `GET /api/health` — bridge, MQTT, and database connection status and topic names.
+- `GET /api/health` — bridge, MQTT, and database connection status, latest live packet time, and latest stored telemetry time.
 - `GET /api/faults` — the most recent 100 saved fault rows; returns an unavailable response when MySQL is disconnected.
 - `GET /api/stats` — totals for saved HIF, overcurrent, and short-circuit rows.
 - Socket.IO events including `telemetry_update`, `fault_logged`, `device_message`, `command_result`, and `fault_log_error`.
@@ -122,7 +122,7 @@ Live telemetry continues to be broadcast while MySQL is unavailable, but databas
 
 The firmware publishes compact JSON fields including voltage (`V`), current (`I`), real power (`P`), power factor (`PF`), frequency (`F`), energy (`E`), relay/load (`Load`), detector state (`State`), alarm flag (`Alarm`), score (`Score`), CUSUM (`Cusum`), hit count (`Hits`), and waveform fields (`CF`, `Asym`, `Wid`, `Edge`, `Rough`, `Shape`, `PkCV`, `WdCV`, `Jit`, `DC`, `Lobe`, `Win`, `TripReason`). An `UNSTABLE` state means the detector could not establish a baseline; it is a warning, not by itself a detected HIF or a fault-log event. The bridge logs firmware HIF alarms from `Alarm` (or an explicit HIF trip/status from compatible publishers). The bridge also accepts several long-form aliases for simulated or legacy publishers. Check `firmware/Firmware/src/main.cpp` and `bridge/server.js` when changing this contract.
 
-The dashboard defaults to `http://localhost:4000` for the bridge API and Socket.IO connection. Set `VITE_API_URL` if the bridge runs elsewhere.
+The dashboard uses `VITE_API_URL` for both the bridge REST API and Socket.IO connection. If it is unset, requests use the current site origin; configure it to the bridge's public HTTPS origin in Vercel when the bridge is hosted separately. The localhost value in `.env.example` is for local development only.
 
 ### Database
 
@@ -224,11 +224,13 @@ cd frontend
 npm install
 ```
 
-Create `frontend/.env.local` if the bridge is not at the default address:
+For local development, create `frontend/.env.local` with the bridge address:
 
 ```env
 VITE_API_URL=http://localhost:4000
 ```
+
+For Vercel deployments, set `VITE_API_URL` in the project environment variables to the deployed bridge origin and redeploy the frontend.
 
 Launch the Vite development server:
 

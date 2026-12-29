@@ -39,7 +39,7 @@ function App() {
   }, []);
 
   const {
-    isConnected, mqttConnected, databaseConnected, deviceOnline, lastSeen, logsError, logs, deviceMessages, commandResult,
+    isConnected, mqttConnected, databaseConnected, deviceOnline, lastTelemetryAt, now, noTelemetryReceived, logsError, logs, deviceMessages, commandResult,
     rmsHistory, pzemData, hifData, detectorData, detectorState, tripReason, relayState, sendCommand
   } = useTelemetry();
 
@@ -104,8 +104,10 @@ function App() {
             <div className={`connection-badge text-xs font-medium px-3 py-1 rounded-full border ${databaseConnected ? 'text-emerald-400 bg-emerald-400/10 border-emerald-400/20' : 'text-amber-300 bg-amber-400/10 border-amber-400/20'}`}>
               MySQL: {databaseConnected ? 'Connected' : 'Unavailable'}
             </div>
-            <div className={`connection-badge text-xs font-medium px-3 py-1 rounded-full border ${deviceOnline ? 'text-emerald-400 bg-emerald-400/10 border-emerald-400/20' : 'text-amber-300 bg-amber-400/10 border-amber-400/20'}`}>
-              Device: {deviceOnline ? 'Online' : 'Offline'}
+            <div className={`connection-badge text-xs font-medium px-3 py-1 rounded-full border ${deviceOnline === true
+              ? 'text-emerald-400 bg-emerald-400/10 border-emerald-400/20'
+              : deviceOnline === false ? 'text-amber-300 bg-amber-400/10 border-amber-400/20' : 'text-slate-300 bg-slate-400/10 border-slate-400/20'}`}>
+              Device: {deviceOnline === null ? 'Checking' : deviceOnline ? 'Online' : 'Offline'}
             </div>
           </div>
 
@@ -123,7 +125,7 @@ function App() {
 
         <section className="telemetry-dashboard" id="telemetry-dashboard" aria-label="SafeNetQ dashboard">
           <ViewStage activeView={currentView}>
-            <OperatorView pzemData={pzemData} hifData={hifData} detectorData={detectorData} rmsHistory={rmsHistory} detectorState={detectorState} tripReason={tripReason} relayState={relayState} deviceOnline={deviceOnline} lastSeen={lastSeen} />
+            <OperatorView pzemData={pzemData} hifData={hifData} detectorData={detectorData} rmsHistory={rmsHistory} detectorState={detectorState} tripReason={tripReason} relayState={relayState} deviceOnline={deviceOnline} lastTelemetryAt={lastTelemetryAt} now={now} noTelemetryReceived={noTelemetryReceived} />
             <TechnicianView
               logs={logs}
               deviceMessages={deviceMessages}

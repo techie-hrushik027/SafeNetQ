@@ -6,7 +6,7 @@ interface SparklineProps {
   color?: string;
 }
 
-export const Sparkline: React.FC<SparklineProps> = ({ data, color = '#2563eb' }) => {
+export const Sparkline: React.FC<SparklineProps> = ({ data, color = '#06b6d4' }) => {
   return (
     <div className="h-9 w-full min-w-[60px]">
       <ResponsiveContainer width="100%" height="100%">
