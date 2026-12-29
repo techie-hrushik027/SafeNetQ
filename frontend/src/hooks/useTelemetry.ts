@@ -1,12 +1,14 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { io } from 'socket.io-client';
-import axios from 'axios';
 import type { CommandResult, DetectorMetrics, DetectorState, DeviceMessage, FaultLog, HifMetrics, MetricData, PzemMetrics, TelemetryPoint } from '../types/dashboard';
 import { parseTelemetryTimestamp } from '../utils/date';
 
 const configuredApiUrl = import.meta.env.VITE_API_URL?.trim();
 const apiUrl = configuredApiUrl ? configuredApiUrl.replace(/\/+$/, '') : window.location.origin;
-const socket = io(apiUrl, { reconnection: true });
+const socket = io(apiUrl, { reconnection: true, transports: ['websocket', 'polling'] });
+
+const fetchUncached = (path: 'faults' | 'health', options: RequestInit = {}) =>
+  fetch(`${apiUrl}/api/${path}?_=${Date.now()}`, { ...options, cache: 'no-store' });
 
 const metric = (label: string, unit = ''): MetricData => ({ label, value: 0, unit, history: [] });
 const append = (old: MetricData, value: number | undefined, time: string): MetricData => value === undefined
@@ -75,21 +77,26 @@ export function useTelemetry() {
 
   const refreshFaults = useCallback(async () => {
     try {
-      const { data } = await axios.get(`${apiUrl}/api/faults`);
+      const response = await fetchUncached('faults');
+      if (response.status === 503) {
+        setLogsError('MySQL is unavailable; fault events cannot be saved.');
+        return;
+      }
+      if (!response.ok) throw new Error(`Fault API returned HTTP ${response.status}`);
+      const data: unknown = await response.json();
       if (!Array.isArray(data)) throw new Error('Fault API returned an unexpected response');
       setLogs(data.map(mapFault));
       setLogsError('');
-    } catch (error) {
-      const message = axios.isAxiosError(error) && error.response?.status === 503
-        ? 'MySQL is unavailable; fault events cannot be saved.'
-        : 'Could not load saved fault logs from the bridge.';
-      setLogsError(message);
+    } catch {
+      setLogsError('Could not load saved fault logs from the bridge.');
     }
   }, []);
 
   const refreshHealth = useCallback(async () => {
     try {
-      const { data } = await axios.get(`${apiUrl}/api/health`, { timeout: 3000 });
+      const response = await fetchUncached('health', { signal: AbortSignal.timeout(3000) });
+      if (!response.ok) throw new Error(`Health API returned HTTP ${response.status}`);
+      const data = await response.json();
       setMqttConnected(Boolean(data.mqtt));
       setDatabaseConnected(Boolean(data.database));
       const timestamps = [data.lastTelemetryAt, data.databaseLastTelemetryAt]

@@ -9,6 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const { faultFrom } = require('./fault_detection');
 const app = express();
+app.set('etag', false);
 app.use(cors());
 app.use(express.json());
 const server = http.createServer(app);
@@ -413,6 +414,7 @@ mqttClient.on('message', (_topic, message) => {
 });
 
 app.get('/api/health', (_req, res) => {
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
     const health = {
         bridge: 'ok',
         mqtt: mqttClient.connected,
@@ -441,6 +443,7 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.get('/api/faults', (_req, res) => {
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
     if (!databaseConnected) return res.status(503).json({ error: 'Database unavailable' });
     db.query('SELECT * FROM fault_logs ORDER BY timestamp DESC LIMIT 100', (err, results) => {
         if (err) {
