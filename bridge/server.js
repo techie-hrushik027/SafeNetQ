@@ -83,6 +83,7 @@ const DEVICE_TIMEOUT_MS = 10000;
 const mqttClient = mqtt.connect(process.env.MQTT_BROKER_URL || 'mqtt://broker.hivemq.com:1883');
 let latestTelemetry = null;
 let lastTelemetryAt = null;
+let onlineSince = null;
 let deviceOnline = false;
 let activeFaultSignature = null;
 let lastFaultAttemptSignature = null;
@@ -244,6 +245,7 @@ function emitDeviceMessage(message, level = 'info') {
 function deviceStatus() {
     return {
         online: deviceOnline,
+        onlineSince,
         lastSeen: lastTelemetryAt === null ? null : new Date(lastTelemetryAt).toISOString()
     };
 }
@@ -252,6 +254,9 @@ function updateDeviceOnlineState() {
     const nextOnline = lastTelemetryAt !== null && Date.now() - lastTelemetryAt < DEVICE_TIMEOUT_MS;
     if (nextOnline === deviceOnline) return;
     deviceOnline = nextOnline;
+    onlineSince = nextOnline && lastTelemetryAt !== null
+        ? new Date(lastTelemetryAt).toISOString()
+        : null;
     io.emit('device_status', deviceStatus());
 }
 
@@ -299,6 +304,7 @@ mqttClient.on('message', (_topic, message) => {
         const receivedAt = Date.now();
         const hasReading = hasTelemetryReading(telemetry);
         if (hasReading) {
+            updateDeviceOnlineState();
             lastTelemetryAt = receivedAt;
             updateDeviceOnlineState();
         }
@@ -415,8 +421,8 @@ mqttClient.on('message', (_topic, message) => {
 
 app.get('/api/health', (_req, res) => {
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
-    const isDeviceOnline = lastTelemetryAt !== null &&
-        Date.now() - lastTelemetryAt < DEVICE_TIMEOUT_MS;
+    updateDeviceOnlineState();
+    const isDeviceOnline = deviceOnline;
     const health = {
         bridge: 'ok',
         mqtt: mqttClient.connected,
@@ -426,6 +432,7 @@ app.get('/api/health', (_req, res) => {
         hasTelemetry: latestTelemetry !== null,
         deviceOnline: isDeviceOnline,
         isDeviceOnline,
+        onlineSince,
         lastTelemetryAt: lastTelemetryAt === null ? null : new Date(lastTelemetryAt).toISOString(),
         databaseLastTelemetryAt: null,
         databaseTelemetryTimestampAvailable: false

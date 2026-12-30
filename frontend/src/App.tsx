@@ -6,6 +6,7 @@ import { AuroraField } from "./components/AuroraField";
 import { TelemetryIntroSequence, TelemetryTitleReveal } from "./components/TelemetryIntroSequence";
 import { useTelemetry } from "./hooks/useTelemetry";
 import { ZapOff } from "lucide-react";
+import { formatIstTime } from "./utils/date";
 
 function App() {
   const [currentView, setCurrentView] = useState<DashboardMode>("monitor");
@@ -39,7 +40,7 @@ function App() {
   }, []);
 
   const {
-    isConnected, mqttConnected, databaseConnected, deviceOnline, lastTelemetryAt, now, noTelemetryReceived, logsError, logs, deviceMessages, commandResult,
+    isConnected, mqttConnected, databaseConnected, deviceOnline, onlineSince, lastTelemetryAt, offlineAlertAt, now, noTelemetryReceived, logsError, logs, deviceMessages, commandResult,
     rmsHistory, pzemData, hifData, detectorData, detectorState, tripReason, relayState, sendCommand
   } = useTelemetry();
 
@@ -104,15 +105,23 @@ function App() {
             <div className={`connection-badge text-xs font-medium px-3 py-1 rounded-full border ${databaseConnected ? 'text-emerald-400 bg-emerald-400/10 border-emerald-400/20' : 'text-amber-300 bg-amber-400/10 border-amber-400/20'}`}>
               MySQL: {databaseConnected ? 'Connected' : 'Unavailable'}
             </div>
-            <div className={`connection-badge text-xs font-medium px-3 py-1 rounded-full border ${deviceOnline === true
+            <div className={`connection-badge device-status-badge text-xs font-medium px-3 py-1 rounded-full border ${deviceOnline === true
               ? 'text-emerald-400 bg-emerald-400/10 border-emerald-400/20'
               : deviceOnline === false ? 'text-amber-300 bg-amber-400/10 border-amber-400/20' : 'text-slate-300 bg-slate-400/10 border-slate-400/20'}`}>
-              Device: {deviceOnline === null ? 'Checking' : deviceOnline ? 'Online' : 'Offline'}
+              <strong>DEVICE: {deviceOnline === null ? 'Checking' : deviceOnline ? 'ONLINE' : 'OFFLINE'}</strong>
+              {deviceOnline === true && onlineSince !== null && <span>Online since {formatIstTime(onlineSince)} IST</span>}
+              {deviceOnline === false && lastTelemetryAt !== null && <span>Offline since {formatIstTime(lastTelemetryAt)} IST</span>}
             </div>
           </div>
 
         </div>
       </nav>
+
+      {offlineAlertAt !== null && (
+        <div className="device-offline-toast" role="status" aria-live="polite">
+          ESP32 Disconnected — No telemetry received since {formatIstTime(offlineAlertAt)} IST
+        </div>
+      )}
 
       <TelemetryIntroSequence />
       <TelemetryTitleReveal />

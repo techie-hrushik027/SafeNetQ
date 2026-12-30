@@ -53,8 +53,10 @@ export function useTelemetry() {
   const [mqttConnected, setMqttConnected] = useState(false);
   const [databaseConnected, setDatabaseConnected] = useState(false);
   const [lastTelemetryAt, setLastTelemetryAt] = useState<number | null>(null);
+  const [onlineSince, setOnlineSince] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [reportedDeviceOnline, setReportedDeviceOnline] = useState<boolean | null>(null);
+  const [hasBeenOnline, setHasBeenOnline] = useState(false);
   const [telemetryStatusKnown, setTelemetryStatusKnown] = useState(false);
   const [hasReceivedTelemetry, setHasReceivedTelemetry] = useState(false);
   const [telemetryHistoryKnownEmpty, setTelemetryHistoryKnownEmpty] = useState(false);
@@ -112,6 +114,9 @@ export function useTelemetry() {
         : typeof data.deviceOnline === 'boolean' ? data.deviceOnline : null;
       if (healthOnline !== null) {
         setReportedDeviceOnline(healthOnline);
+        if (healthOnline) setHasBeenOnline(true);
+        const onlineSinceTimestamp = parseTelemetryTimestamp(data.onlineSince);
+        setOnlineSince(healthOnline ? onlineSinceTimestamp : null);
         setTelemetryStatusKnown(true);
       }
       if (timestamps.length > 0 || data.databaseTelemetryTimestampAvailable === true) {
@@ -176,6 +181,7 @@ export function useTelemetry() {
       const powerFactor = readNumber(t.PF, t.power_factor, t.powerFactor);
       if ([voltage, current, realPower, energy, frequency, powerFactor].some(value => value !== undefined)) {
         recordTelemetryTime(data._receivedAt ?? data.timestamp ?? packetReceivedAt);
+        if (isFreshPacket) setHasBeenOnline(true);
       }
       const rawState = t.State ?? t.state;
       const rawTripReason = t.TripReason ?? t.trip_reason;
@@ -220,8 +226,12 @@ export function useTelemetry() {
     };
     const handleCommandResult = (result: CommandResult) => setCommandResult(result);
     const handleFaultLogError = (result: { error?: string }) => setLogsError(result.error || 'Fault log save failed.');
-    const handleDeviceStatus = (status: { online?: boolean; lastSeen?: string | number | null }) => {
-      if (typeof status.online === 'boolean') setReportedDeviceOnline(status.online);
+    const handleDeviceStatus = (status: { online?: boolean; onlineSince?: string | null; lastSeen?: string | number | null }) => {
+      if (typeof status.online === 'boolean') {
+        setReportedDeviceOnline(status.online);
+        if (status.online) setHasBeenOnline(true);
+        setOnlineSince(status.online ? parseTelemetryTimestamp(status.onlineSince) : null);
+      }
       recordTelemetryTime(status.lastSeen, status.online);
     };
 
@@ -261,6 +271,7 @@ export function useTelemetry() {
     ? false
     : reportedDeviceOnline ?? (lastTelemetryAt !== null ? true : telemetryStatusKnown ? false : null);
   const noTelemetryReceived = telemetryHistoryKnownEmpty && !hasReceivedTelemetry;
+  const offlineAlertAt = hasBeenOnline && deviceOnline === false ? lastTelemetryAt : null;
 
   const sendCommand = useCallback((command: string) => {
     setCommandResult(null);
@@ -269,7 +280,7 @@ export function useTelemetry() {
 
   return {
     isConnected, mqttConnected, databaseConnected, logsError, logs, deviceMessages, commandResult,
-    deviceOnline, lastTelemetryAt, now, noTelemetryReceived,
+    deviceOnline, onlineSince, lastTelemetryAt, offlineAlertAt, now, noTelemetryReceived,
     detectorState, tripReason, relayState, rmsHistory, pzemData, hifData, detectorData, sendCommand
   };
 }
