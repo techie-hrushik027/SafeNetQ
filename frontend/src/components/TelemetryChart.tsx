@@ -9,7 +9,7 @@ import {
   XAxis,
   YAxis
 } from 'recharts';
-import { formatIstChartTimestamp, formatIstTime } from '../utils/date';
+import { formatIstChartTimestamp, formatIstTime, formatIstTimestamp } from '../utils/date';
 
 export interface TelemetryChartPoint {
   timestamp: string;
@@ -63,7 +63,7 @@ export function TelemetryChart({
           {summary && <strong style={summaryColor ? { color: summaryColor } : undefined}>{summary}</strong>}
           {deviceOnline === false && (
             <span className="telemetry-chart__last-updated">
-              Last updated: {lastTelemetryAt === null ? '--:--:--' : formatIstTime(lastTelemetryAt)} IST
+              Last updated: {lastTelemetryAt === null ? '--:--:-- IST' : formatIstTimestamp(lastTelemetryAt)}
             </span>
           )}
         </div>

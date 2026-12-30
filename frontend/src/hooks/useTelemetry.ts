@@ -11,13 +11,15 @@ const fetchUncached = (path: 'faults' | 'health', options: RequestInit = {}) =>
   fetch(`${apiUrl}/api/${path}?_=${Date.now()}`, { ...options, cache: 'no-store' });
 
 const metric = (label: string, unit = ''): MetricData => ({ label, value: 0, unit, history: [] });
-const append = (old: MetricData, value: number | undefined, time: string, fresh: boolean): MetricData => value === undefined
-  ? old
-  : {
+const clearMetric = (data: MetricData): MetricData => ({ ...data, value: 0, history: [] });
+const append = (old: MetricData, value: number | undefined, time: string, fresh: boolean): MetricData => {
+  if (value === undefined || !fresh) return old;
+  return {
     ...old,
     value,
-    history: fresh ? [...old.history, { val: value, time }].slice(-50) : old.history
+    history: [...old.history, { val: value, time }].slice(-50)
   };
+};
 const readNumber = (...values: unknown[]): number | undefined => {
   for (const value of values) {
     if (value === undefined || value === null || value === '') continue;
@@ -65,6 +67,7 @@ export function useTelemetry() {
   const [deviceMessages, setDeviceMessages] = useState<DeviceMessage[]>([]);
   const [commandResult, setCommandResult] = useState<CommandResult | null>(null);
   const previousDatabaseStatus = useRef(false);
+  const previousDeviceOnline = useRef<boolean | null>(null);
   const [detectorState, setDetectorState] = useState<DetectorState>('UNKNOWN');
   const [tripReason, setTripReason] = useState('none');
   const [relayState, setRelayState] = useState(false);
@@ -272,6 +275,38 @@ export function useTelemetry() {
     : reportedDeviceOnline ?? (lastTelemetryAt !== null ? true : telemetryStatusKnown ? false : null);
   const noTelemetryReceived = telemetryHistoryKnownEmpty && !hasReceivedTelemetry;
   const offlineAlertAt = hasBeenOnline && deviceOnline === false ? lastTelemetryAt : null;
+
+  useEffect(() => {
+    const wentOffline = previousDeviceOnline.current === true && deviceOnline === false;
+    if (deviceOnline !== null) previousDeviceOnline.current = deviceOnline;
+    if (!wentOffline) return;
+
+    setRmsHistory([]);
+    setPzemData(previous => ({
+      voltage: clearMetric(previous.voltage),
+      current: clearMetric(previous.current),
+      realPower: clearMetric(previous.realPower),
+      energy: clearMetric(previous.energy),
+      frequency: clearMetric(previous.frequency),
+      powerFactor: clearMetric(previous.powerFactor)
+    }));
+    setHifData(previous => ({
+      crestFactor: clearMetric(previous.crestFactor),
+      asymmetry: clearMetric(previous.asymmetry),
+      width: clearMetric(previous.width),
+      edge: clearMetric(previous.edge),
+      roughness: clearMetric(previous.roughness),
+      shapeShift: clearMetric(previous.shapeShift),
+      peakCv: clearMetric(previous.peakCv),
+      widthCv: clearMetric(previous.widthCv),
+      jitter: clearMetric(previous.jitter)
+    }));
+    setDetectorData(previous => ({
+      score: clearMetric(previous.score),
+      cusum: clearMetric(previous.cusum),
+      hits: clearMetric(previous.hits)
+    }));
+  }, [deviceOnline]);
 
   const sendCommand = useCallback((command: string) => {
     setCommandResult(null);

@@ -6,7 +6,7 @@ import { AuroraField } from "./components/AuroraField";
 import { TelemetryIntroSequence, TelemetryTitleReveal } from "./components/TelemetryIntroSequence";
 import { useTelemetry } from "./hooks/useTelemetry";
 import { ZapOff } from "lucide-react";
-import { formatIstTime } from "./utils/date";
+import { formatIstTimestamp } from "./utils/date";
 
 function App() {
   const [currentView, setCurrentView] = useState<DashboardMode>("monitor");
@@ -109,8 +109,8 @@ function App() {
               ? 'text-emerald-400 bg-emerald-400/10 border-emerald-400/20'
               : deviceOnline === false ? 'text-amber-300 bg-amber-400/10 border-amber-400/20' : 'text-slate-300 bg-slate-400/10 border-slate-400/20'}`}>
               <strong>DEVICE: {deviceOnline === null ? 'Checking' : deviceOnline ? 'ONLINE' : 'OFFLINE'}</strong>
-              {deviceOnline === true && onlineSince !== null && <span>Online since {formatIstTime(onlineSince)} IST</span>}
-              {deviceOnline === false && lastTelemetryAt !== null && <span>Offline since {formatIstTime(lastTelemetryAt)} IST</span>}
+              {deviceOnline === true && onlineSince !== null && <span>Online since {formatIstTimestamp(onlineSince)}</span>}
+              {deviceOnline === false && lastTelemetryAt !== null && <span>Offline since {formatIstTimestamp(lastTelemetryAt)}</span>}
             </div>
           </div>
 
@@ -119,7 +119,7 @@ function App() {
 
       {offlineAlertAt !== null && (
         <div className="device-offline-toast" role="status" aria-live="polite">
-          ESP32 Disconnected — No telemetry received since {formatIstTime(offlineAlertAt)} IST
+          ESP32 Disconnected — No telemetry received since {formatIstTimestamp(offlineAlertAt)}
         </div>
       )}
 

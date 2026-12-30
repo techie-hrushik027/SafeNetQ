@@ -46,9 +46,9 @@ body {
 }
 .app-nav-statuses { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.55rem; }
 .connection-badge { min-height: 2rem; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; letter-spacing: 0.035em; }
-.device-status-badge { align-items: flex-start; flex-direction: column; gap: 0.12rem; padding-block: 0.35rem; text-transform: none; }
+.device-status-badge { align-items: flex-start; flex-direction: column; gap: 0.12rem; padding-block: 0.35rem; text-transform: none; white-space: normal; }
 .device-status-badge strong { font-size: 0.68rem; letter-spacing: 0.04em; }
-.device-status-badge span { color: #a7b8cc; font: 500 0.59rem/1.1 ui-monospace, 'SFMono-Regular', Consolas, monospace; }
+.device-status-badge span { color: #a7b8cc; font: 500 0.59rem/1.1 ui-monospace, 'SFMono-Regular', Consolas, monospace; white-space: normal; }
 .device-offline-toast {
   position: fixed;
   z-index: 30;
