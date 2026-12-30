@@ -1,10 +1,11 @@
-import { memo } from "react";
-import { LineChart, Line, ResponsiveContainer } from "recharts";
+import { memo, useId } from "react";
+import { Area, AreaChart, ResponsiveContainer } from "recharts";
 import type { MetricData } from "../types/dashboard";
 
 export const MetricCard = memo(({ label, value, unit, history }: MetricData) => {
   // Safe fallback if history is undefined during the first render tick
   const safeHistory = history && history.length > 0 ? history : [{ val: 0 }];
+  const gradientId = `metric-fill-${useId().replace(/:/g, "")}`;
 
   return (
     <div className="metric-card bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-between h-32">
@@ -19,16 +20,22 @@ export const MetricCard = memo(({ label, value, unit, history }: MetricData) => 
         {/* Mini Sparkline Graph */}
         <div className="h-10 w-20">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={safeHistory}>
-              <Line
+            <AreaChart data={safeHistory}>
+              <defs>
+                <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#14b8a6" stopOpacity={0.3} />
+                  <stop offset="100%" stopColor="#14b8a6" stopOpacity={0.02} />
+                </linearGradient>
+              </defs>
+              <Area
                 type="monotone"
                 dataKey="val"
                 stroke="#14b8a6"
                 strokeWidth={2}
-                dot={false}
+                fill={`url(#${gradientId})`}
                 isAnimationActive={false}
               />
-            </LineChart>
+            </AreaChart>
           </ResponsiveContainer>
         </div>
       </div>

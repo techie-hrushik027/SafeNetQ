@@ -3,7 +3,7 @@ export type DetectorState = 'NO LOAD' | 'SETTLE' | 'LEARN' | 'ARMED' | 'UNSTABLE
 export type SystemState = 'NORMAL' | 'OVERCURRENT' | 'SHORT_CIRCUIT' | 'HIF' | 'MANUAL' | 'PZEM_LOST' | DetectorState;
 
 export interface TelemetryPoint {
-  time: string;
+  timestamp: string;
   rmsCurrent: number;
 }
 

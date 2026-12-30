@@ -11,9 +11,13 @@ const fetchUncached = (path: 'faults' | 'health', options: RequestInit = {}) =>
   fetch(`${apiUrl}/api/${path}?_=${Date.now()}`, { ...options, cache: 'no-store' });
 
 const metric = (label: string, unit = ''): MetricData => ({ label, value: 0, unit, history: [] });
-const append = (old: MetricData, value: number | undefined, time: string): MetricData => value === undefined
+const append = (old: MetricData, value: number | undefined, time: string, fresh: boolean): MetricData => value === undefined
   ? old
-  : { ...old, value, history: [...old.history, { val: value, time }].slice(-120) };
+  : {
+    ...old,
+    value,
+    history: fresh ? [...old.history, { val: value, time }].slice(-50) : old.history
+  };
 const readNumber = (...values: unknown[]): number | undefined => {
   for (const value of values) {
     if (value === undefined || value === null || value === '') continue;
@@ -159,8 +163,11 @@ export function useTelemetry() {
       const t = data.telemetry ?? data;
       if (!t || typeof t !== 'object') return;
       const packetReceivedAt = Date.now();
-      const stamp = new Date(packetReceivedAt).toISOString();
-      const timeLabel = new Date(packetReceivedAt).toLocaleTimeString();
+      const receivedAt = parseTelemetryTimestamp(data._receivedAt);
+      const isFreshPacket = receivedAt === null ||
+        (receivedAt <= packetReceivedAt && packetReceivedAt - receivedAt < 10_000);
+      const timestamp = parseTelemetryTimestamp(t.timestamp ?? data.timestamp ?? data._receivedAt) ?? packetReceivedAt;
+      const stamp = new Date(timestamp).toISOString();
       const voltage = readNumber(t.V, t.voltage);
       const current = readNumber(t.I, t.rms_current, t.current_rms, t.currentRms);
       const realPower = readNumber(t.P, t.real_power, t.realPower);
@@ -168,37 +175,39 @@ export function useTelemetry() {
       const frequency = readNumber(t.F, t.frequency);
       const powerFactor = readNumber(t.PF, t.power_factor, t.powerFactor);
       if ([voltage, current, realPower, energy, frequency, powerFactor].some(value => value !== undefined)) {
-        recordTelemetryTime(data._receivedAt ?? packetReceivedAt);
+        recordTelemetryTime(data._receivedAt ?? data.timestamp ?? packetReceivedAt);
       }
       const rawState = t.State ?? t.state;
       const rawTripReason = t.TripReason ?? t.trip_reason;
       setDetectorState(normalizeState(rawState));
       if (rawTripReason !== undefined && rawTripReason !== null) setTripReason(String(rawTripReason));
       setRelayState(Boolean(readNumber(t.Load, t.load, data.relay_state) ?? (t.Load === true)));
-      if (current !== undefined) setRmsHistory(prev => [...prev, { time: timeLabel, rmsCurrent: current }].slice(-120));
+      if (current !== undefined && isFreshPacket) {
+        setRmsHistory(prev => [...prev, { timestamp: stamp, rmsCurrent: current }].slice(-50));
+      }
       setPzemData(prev => ({
-        voltage: append(prev.voltage, voltage, stamp),
-        current: append(prev.current, current, stamp),
-        realPower: append(prev.realPower, realPower, stamp),
-        energy: append(prev.energy, energy, stamp),
-        frequency: append(prev.frequency, frequency, stamp),
-        powerFactor: append(prev.powerFactor, powerFactor, stamp)
+        voltage: append(prev.voltage, voltage, stamp, isFreshPacket),
+        current: append(prev.current, current, stamp, isFreshPacket),
+        realPower: append(prev.realPower, realPower, stamp, isFreshPacket),
+        energy: append(prev.energy, energy, stamp, isFreshPacket),
+        frequency: append(prev.frequency, frequency, stamp, isFreshPacket),
+        powerFactor: append(prev.powerFactor, powerFactor, stamp, isFreshPacket)
       }));
       setHifData(prev => ({
-        crestFactor: append(prev.crestFactor, readNumber(t.CF, t.crest_factor, t.crestFactor), stamp),
-        asymmetry: append(prev.asymmetry, readNumber(t.Asym, t.asymmetry), stamp),
-        width: append(prev.width, readNumber(t.Wid, t.width), stamp),
-        edge: append(prev.edge, readNumber(t.Edge, t.edge, t.di_dt, t.diDt), stamp),
-        roughness: append(prev.roughness, readNumber(t.Rough, t.roughness), stamp),
-        shapeShift: append(prev.shapeShift, readNumber(t.Shape, t.shape), stamp),
-        peakCv: append(prev.peakCv, readNumber(t.PkCV, t.peak_cv), stamp),
-        widthCv: append(prev.widthCv, readNumber(t.WdCV, t.width_cv), stamp),
-        jitter: append(prev.jitter, readNumber(t.Jit, t.jitter), stamp)
+        crestFactor: append(prev.crestFactor, readNumber(t.CF, t.crest_factor, t.crestFactor), stamp, isFreshPacket),
+        asymmetry: append(prev.asymmetry, readNumber(t.Asym, t.asymmetry), stamp, isFreshPacket),
+        width: append(prev.width, readNumber(t.Wid, t.width), stamp, isFreshPacket),
+        edge: append(prev.edge, readNumber(t.Edge, t.edge, t.di_dt, t.diDt), stamp, isFreshPacket),
+        roughness: append(prev.roughness, readNumber(t.Rough, t.roughness), stamp, isFreshPacket),
+        shapeShift: append(prev.shapeShift, readNumber(t.Shape, t.shape), stamp, isFreshPacket),
+        peakCv: append(prev.peakCv, readNumber(t.PkCV, t.peak_cv), stamp, isFreshPacket),
+        widthCv: append(prev.widthCv, readNumber(t.WdCV, t.width_cv), stamp, isFreshPacket),
+        jitter: append(prev.jitter, readNumber(t.Jit, t.jitter), stamp, isFreshPacket)
       }));
       setDetectorData(prev => ({
-        score: append(prev.score, readNumber(t.Score, t.score), stamp),
-        cusum: append(prev.cusum, readNumber(t.Cusum, t.cusum), stamp),
-        hits: append(prev.hits, readNumber(t.Hits, t.hits), stamp)
+        score: append(prev.score, readNumber(t.Score, t.score), stamp, isFreshPacket),
+        cusum: append(prev.cusum, readNumber(t.Cusum, t.cusum), stamp, isFreshPacket),
+        hits: append(prev.hits, readNumber(t.Hits, t.hits), stamp, isFreshPacket)
       }));
     };
     const handleFaultLogged = (row: any) => {

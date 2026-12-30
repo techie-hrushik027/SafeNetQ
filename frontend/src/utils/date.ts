@@ -9,6 +9,24 @@ const istFormatter = new Intl.DateTimeFormat('en-IN', {
   timeZone: 'Asia/Kolkata'
 });
 
+const istTimeFormatter = new Intl.DateTimeFormat('en-GB', {
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hour12: false,
+  timeZone: 'Asia/Kolkata'
+});
+
+const istChartTooltipFormatter = new Intl.DateTimeFormat('en-GB', {
+  day: '2-digit',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hour12: false,
+  timeZone: 'Asia/Kolkata'
+});
+
 export function parseTelemetryTimestamp(value: unknown): number | null {
   if (value instanceof Date) {
     const time = value.getTime();
@@ -85,4 +103,16 @@ export function formatIstTimestamp(value: string | number | Date | null): string
   const dateText = istFormatter.format(new Date(timestamp))
     .replace(/\b(am|pm)\b/i, match => match.toUpperCase());
   return `${dateText} IST`;
+}
+
+export function formatIstTime(value: string | number | Date): string {
+  const timestamp = parseTelemetryTimestamp(value);
+  return timestamp === null ? '--:--:--' : istTimeFormatter.format(new Date(timestamp));
+}
+
+export function formatIstChartTimestamp(value: string | number | Date): string {
+  const timestamp = parseTelemetryTimestamp(value);
+  return timestamp === null
+    ? 'Timestamp unavailable'
+    : `${istChartTooltipFormatter.format(new Date(timestamp))} IST`;
 }

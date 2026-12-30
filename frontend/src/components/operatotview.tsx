@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts';
 import { MetricCard } from './MetricCard';
+import { TelemetryChart, type TelemetryChartPoint } from './TelemetryChart';
 import type { DetectorMetrics, DetectorState, HifMetrics, PzemMetrics, TelemetryPoint } from '../types/dashboard';
 import { formatOfflineSince } from '../utils/date';
 
@@ -98,7 +98,16 @@ export const OperatorView = ({ pzemData, hifData, detectorData, rmsHistory, dete
         <MetricCard {...pzemData.voltage} /><MetricCard {...pzemData.current} /><MetricCard {...pzemData.realPower} />
         <MetricCard {...pzemData.powerFactor} /><MetricCard {...pzemData.frequency} /><MetricCard {...pzemData.energy} />
       </div>
-      <ChartPanel title="PZEM RMS Current" data={rmsHistory} dataKey="rmsCurrent" color="#06b6d4" />
+      <TelemetryChart
+        title="RMS Current"
+        unit="A"
+        data={rmsHistory.map(point => ({ timestamp: point.timestamp, value: point.rmsCurrent }))}
+        color="#22d3ee"
+        lastTelemetryAt={lastTelemetryAt}
+        deviceOnline={deviceOnline}
+        faultStatus={condition}
+        detectorState={detectorState}
+      />
     </div>}
 
     {tab === 'waveform' && <section key={tab} className="panel-reveal feature-board" aria-label="ZMCT waveform features">
@@ -122,24 +131,40 @@ export const OperatorView = ({ pzemData, hifData, detectorData, rmsHistory, dete
     </section>}
 
     {tab === 'detector' && <div key={tab} className="panel-reveal grid grid-cols-1 gap-6 xl:grid-cols-2">
-      <section className="glass-card rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-        <div className="mb-4 flex items-start justify-between"><div><h2 className="text-sm font-bold uppercase tracking-wider text-gray-600">CUSUM Accumulator</h2><p className="mt-1 text-xs text-gray-500">Warning at 10 · trip at 30</p></div><strong className={`text-2xl ${cusum >= 30 ? 'text-red-600' : cusum >= 10 ? 'text-amber-600' : 'text-gray-900'}`}>{cusum.toFixed(1)}</strong></div>
-        <div className="h-64"><ResponsiveContainer width="100%" height="100%"><LineChart data={detectorData.cusum.history.map(point => ({ time: point.time ?? '', value: point.val }))}>
-          <CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="time" hide /><YAxis domain={[0, 60]} width={40} /><Tooltip />
-          <ReferenceLine y={10} stroke="#f59e0b" strokeDasharray="5 5" label={{ value: 'Warning 10', fill: '#b45309', fontSize: 11 }} />
-          <ReferenceLine y={30} stroke="#dc2626" strokeDasharray="5 5" label={{ value: 'Trip 30', fill: '#b91c1c', fontSize: 11 }} />
-          <Line type="monotone" dataKey="value" stroke="#7c3aed" strokeWidth={2.5} dot={false} isAnimationActive={false} />
-        </LineChart></ResponsiveContainer></div>
-      </section>
+      <TelemetryChart
+        title="CUSUM Accumulator"
+        unit="score"
+        data={metricChartData(detectorData.cusum.history)}
+        color="#a78bfa"
+        lastTelemetryAt={lastTelemetryAt}
+        deviceOnline={deviceOnline}
+        faultStatus={condition}
+        detectorState={detectorState}
+        summary={`Current: ${cusum.toFixed(1)} score`}
+        summaryColor={cusum >= 30 ? '#f87171' : cusum >= 10 ? '#fbbf24' : '#e7edf7'}
+        thresholds={[
+          { value: 10, label: 'Warning 10', color: '#f59e0b' },
+          { value: 30, label: 'Trip 30', color: '#ef4444' }
+        ]}
+      />
       <section className="glass-card space-y-5 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
         <div className="grid grid-cols-2 gap-3"><MetricCard {...detectorData.score} /><MetricCard {...detectorData.hits} /></div>
         <div><div className="mb-2 flex justify-between text-sm"><h2 className="font-bold uppercase tracking-wider text-gray-600">Detection Hits</h2><strong>{hits.toFixed(0)} / 24</strong></div><div className="h-3 overflow-hidden rounded-full bg-gray-100"><div className={`h-full rounded-full transition-all ${hits >= 24 ? 'bg-red-500' : 'bg-blue-500'}`} style={{ width: `${hits / 24 * 100}%` }} /></div><div className="mt-1 text-right text-[10px] text-gray-400">24-hit rolling window</div></div>
-        <ChartPanel title="Instantaneous anomaly score" data={detectorData.score.history.map(point => ({ time: point.time ?? '', value: point.val }))} dataKey="value" color="#f97316" />
+        <TelemetryChart
+          title="Instantaneous Anomaly Score"
+          unit="score"
+          data={metricChartData(detectorData.score.history)}
+          color="#fb923c"
+          lastTelemetryAt={lastTelemetryAt}
+          deviceOnline={deviceOnline}
+          faultStatus={condition}
+          detectorState={detectorState}
+        />
       </section>
     </div>}
   </div>;
 };
 
-function ChartPanel({ title, data, dataKey, color }: { title: string; data: any[]; dataKey: string; color: string }) {
-  return <section className="glass-card rounded-xl border border-gray-200 bg-white p-5 shadow-sm"><h2 className="mb-4 text-sm font-bold uppercase tracking-wider text-gray-500">{title}</h2><div className="h-64"><ResponsiveContainer width="100%" height="100%"><LineChart data={data}><CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="time" hide /><YAxis domain={['auto', 'auto']} width={40} /><Tooltip /><Line type="monotone" dataKey={dataKey} stroke={color} strokeWidth={2} dot={false} isAnimationActive={false} /></LineChart></ResponsiveContainer></div></section>;
+function metricChartData(history: { val: number; time?: string }[]): TelemetryChartPoint[] {
+  return history.flatMap(point => point.time ? [{ timestamp: point.time, value: point.val }] : []);
 }
